@@ -11,6 +11,7 @@ using System.Windows.Forms;
 internal static class AppInfo
 {
     internal const string Version = "1.0.2";
+    internal const string WindowTitle = "CaretType " + Version;
     internal const string Author = "Mizuki";
     internal const string LicenseName = "CC BY-NC 4.0";
     internal const string RepoUrl = "https://github.com/dboycht/caret-type";

@@ -4,12 +4,12 @@ CaretType 在选中的输入位置分批提交文字。控制窗口通过进程�
 
 ## 初次使用
 
-1. 在 Windows 10/11 x64 上以普通权限启动 `CaretType.exe`（双击或从普通权限终端运行，不要以管理员身份运行）。主窗口会显示 Windows 输入法的注册状态。
+1. 在 Windows 10/11 x64 上以普通权限启动带版本号的 EXE（例如 `CaretType-1.0.2.exe`；双击或从普通权限终端运行，不要以管理员身份运行）。主窗口会显示 Windows 输入法的注册状态。
 2. 点击「安装输入法」，在管理窗口中确认安装，再通过 Windows 的 UAC 提示。输入组件已内嵌在主程序内，管理进程会将它安装到 Windows 的 Program Files 目录。
 3. 安装后即可使用：点击「开始」或「继续」时，程序会记录目标窗口当前输入法，再自动切换到 CaretType 输入配置；输入完成或暂停时自动切回。若自动切换失败，仍可在目标窗口按 **Win+Space** 手动选择 CaretType 后点击「继续」。新安装提供简体中文和英语（美国）两个语言下的 CaretType 配置，并保留原来的输入法。如果列表尚未刷新，关闭并重开目标应用，必要时重新登录。
 4. 已注册的早期原型会显示「管理输入法」，可以继续使用。如果要把旧版的手工注册迁移到标准安装路径，先从管理窗口卸载，再安装。
 
-主程序必须以普通权限运行。以管理员身份启动时程序会提示并退出，因为 Windows 会阻止管理员权限窗口使用 Win+Space 切换输入法。安装和卸载各自通过一次 UAC 请求执行。右上角「关于」显示版本号、作者 `Mizuki`、许可证 CC BY-NC 4.0、仓库地址和 Windows x64 原型信息。
+主窗口标题显示 `CaretType <版本>`，可执行文件名也带版本号（`CaretType-<版本>.exe`），便于辨认。主程序必须以普通权限运行。以管理员身份启动时程序会提示并退出，因为 Windows 会阻止管理员权限窗口使用 Win+Space 切换输入法。安装和卸载各自通过一次 UAC 请求执行。右上角「关于」显示版本号、作者 `Mizuki`、许可证 CC BY-NC 4.0、仓库地址和 Windows x64 原型信息。
 
 ## 界面语言
 
@@ -32,7 +32,7 @@ CaretType 在选中的输入位置分批提交文字。控制窗口通过进程�
 ## 在 Windows x64 构建
 
 1. 使用有仓库访问权限的 GitHub 账号克隆源码。测试机需要 .NET Framework 4.8、Visual Studio 或 Build Tools 的「使用 C++ 的桌面开发」工作负载和 Windows SDK。
-2. 在 **x64 Native Tools Command Prompt for Visual Studio** 运行以下命令。编译后得到一个可直接运行的 `out\CaretType.exe`：TSF DLL、README、LICENSE 与 THIRD-PARTY-NOTICES 都已内嵌在 EXE 内，不再需要单独的 `.exe.config` 或 DLL 文件（系统仍需已安装 .NET Framework 4.8）。
+2. 在 **x64 Native Tools Command Prompt for Visual Studio** 运行以下命令。编译后得到一个可直接运行的 `out\CaretType-<版本>.exe`（当前为 `out\CaretType-1.0.2.exe`）：TSF DLL、README、LICENSE 与 THIRD-PARTY-NOTICES 都已内嵌在 EXE 内，不再需要单独的 `.exe.config` 或 DLL 文件（系统仍需已安装 .NET Framework 4.8）。构建脚本从 `CaretStyle.cs` 的 `AppInfo.Version` 读取版本号并用于文件名。
 
    ```bat
    git clone https://github.com/dboycht/caret-type.git
@@ -40,7 +40,7 @@ CaretType 在选中的输入位置分批提交文字。控制窗口通过进程�
    build.cmd
    ```
 
-3. 在普通权限终端分别运行 `out\CaretType.exe` 和 `out\CaretType.exe --test`，打开主窗口和原生禁粘贴测试窗。用 64 位桌面浏览器打开仓库内的 `paste-test.html` 可以做网页对照。
+3. 在普通权限终端分别运行 `out\CaretType-<版本>.exe` 和 `out\CaretType-<版本>.exe --test`，打开主窗口和原生禁粘贴测试窗。用 64 位桌面浏览器打开仓库内的 `paste-test.html` 可以做网页对照。
 
 ## 验收
 

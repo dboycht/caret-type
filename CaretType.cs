@@ -58,7 +58,7 @@ internal sealed class CaretType : Form
         Application.SetCompatibleTextRenderingDefault(false);
         if (ImeSetup.IsElevated())
         {
-            MessageBox.Show(L10n.T("ElevatedWarning"), "CaretType", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(L10n.T("ElevatedWarning"), AppInfo.WindowTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 1;
         }
         try
@@ -68,7 +68,7 @@ internal sealed class CaretType : Form
         }
         catch (IOException ex)
         {
-            MessageBox.Show(L10n.T("AnotherInstance") + ex.Message, "CaretType");
+            MessageBox.Show(L10n.T("AnotherInstance") + ex.Message, AppInfo.WindowTitle);
             return 1;
         }
     }
@@ -100,7 +100,7 @@ internal sealed class CaretType : Form
 
     static Form MakeTestWindow()
     {
-        var form = new Form { Text = L10n.T("TestTitle"), ClientSize = new Size(500, 300),
+        var form = new Form { Text = L10n.T("TestTitle") + " " + AppInfo.Version, ClientSize = new Size(500, 300),
             Font = new Font("Segoe UI", 10), Padding = new Padding(14) };
         var footer = new Label { Text = L10n.T("TestFooter"), Dock = DockStyle.Bottom, Height = 40 };
         var field = new NoPasteTextBox { Multiline = true, AcceptsReturn = true,
@@ -126,7 +126,7 @@ internal sealed class CaretType : Form
         channel = mapping.CreateViewAccessor();
         channel.Write(0, Magic);
 
-        Text = "CaretType";
+        Text = AppInfo.WindowTitle;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         CaretStyle.FormSurface(this);
         StartPosition = FormStartPosition.CenterScreen;

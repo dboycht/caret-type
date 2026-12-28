@@ -17,9 +17,9 @@ internal static class L10n
     const string RegistryValue = "Language";
     static readonly Dictionary<string, string[]> Strings = new Dictionary<string, string[]> {
         { "ElevatedWarning", new[] {
-            "CaretType 需要以普通权限运行。\n\nWindows 会阻止管理员权限窗口使用 Win+Space 切换输入法。\n请关闭本窗口，在资源管理器中双击 CaretType.exe。\n安装或卸载输入法时会自动请求管理员权限。",
-            "CaretType must run with standard user permissions.\n\nWindows blocks input method switching with Win+Space in administrator windows.\nClose this window and double-click CaretType.exe in File Explorer.\nInstalling or removing the input method will request administrator permission automatically.",
-            "CaretType は通常のユーザー権限で実行してください。\n\nWindows では、管理者権限のウィンドウで Win+Space による入力方式の切り替えがブロックされます。\nこのウィンドウを閉じ、エクスプローラーで CaretType.exe をダブルクリックしてください。\n入力方式のインストールまたは削除時に、管理者権限が自動的に要求されます。" } },
+            "CaretType 需要以普通权限运行。\n\nWindows 会阻止管理员权限窗口使用 Win+Space 切换输入法。\n请关闭本窗口，在资源管理器中双击 CaretType 程序。\n安装或卸载输入法时会自动请求管理员权限。",
+            "CaretType must run with standard user permissions.\n\nWindows blocks input method switching with Win+Space in administrator windows.\nClose this window and double-click the CaretType executable in File Explorer.\nInstalling or removing the input method will request administrator permission automatically.",
+            "CaretType は通常のユーザー権限で実行してください。\n\nWindows では、管理者権限のウィンドウで Win+Space による入力方式の切り替えがブロックされます。\nこのウィンドウを閉じ、エクスプローラーで CaretType の実行ファイルをダブルクリックしてください。\n入力方式のインストールまたは削除時に、管理者権限が自動的に要求されます。" } },
         { "AnotherInstance", new[] {
             "请关闭其他 CaretType 实例后重试。\n",
             "Close other CaretType instances and try again.\n",
