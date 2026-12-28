@@ -21,7 +21,7 @@ internal static class SendText
             {
                 string item = items.GetTextElement();
                 if (item.Length > ChannelCapacity)
-                    throw new ArgumentException("单个文本单元超过原型支持的长度。");
+                    throw new ArgumentException(L10n.T("TextUnitTooLong"));
                 result.Add(item);
             }
         }
