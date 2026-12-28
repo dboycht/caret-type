@@ -5,12 +5,12 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("CaretType")]
 [assembly: System.Reflection.AssemblyProduct("CaretType")]
 [assembly: System.Reflection.AssemblyCompany("Mizuki")]
-[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.3.0")]
 
 internal static class AppInfo
 {
-    internal const string Version = "1.0.2";
+    internal const string Version = "1.0.3";
     internal const string WindowTitle = "CaretType " + Version;
     internal const string Author = "Mizuki";
     internal const string LicenseName = "CC BY-NC 4.0";

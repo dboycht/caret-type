@@ -34,7 +34,7 @@ CaretType 在选中的输入位置分批提交文字。控制窗口通过进程�
 ## 在 Windows x64 构建
 
 1. 使用有仓库访问权限的 GitHub 账号克隆源码。测试机需要 .NET Framework 4.8、Visual Studio 或 Build Tools 的「使用 C++ 的桌面开发」工作负载和 Windows SDK。
-2. 在 **x64 Native Tools Command Prompt for Visual Studio** 运行以下命令。编译后得到一个可直接运行的 `out\CaretType-<版本>.exe`（当前为 `out\CaretType-1.0.2.exe`）：TSF DLL、README、LICENSE 与 THIRD-PARTY-NOTICES 都已内嵌在 EXE 内，不再需要单独的 `.exe.config` 或 DLL 文件（系统仍需已安装 .NET Framework 4.8）。构建脚本从 `CaretStyle.cs` 的 `AppInfo.Version` 读取版本号并用于文件名。
+2. 在 **x64 Native Tools Command Prompt for Visual Studio** 运行以下命令。编译后得到一个可直接运行的 `out\CaretType-<版本>.exe`（例如 `out\CaretType-1.0.2.exe`）：TSF DLL、README、LICENSE 与 THIRD-PARTY-NOTICES 都已内嵌在 EXE 内，不再需要单独的 `.exe.config` 或 DLL 文件（系统仍需已安装 .NET Framework 4.8）。构建脚本从 `CaretStyle.cs` 的 `AppInfo.Version` 读取版本号并用于文件名。
 
    ```bat
    git clone https://github.com/dboycht/caret-type.git
