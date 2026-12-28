@@ -30,9 +30,9 @@ internal sealed class CaretType : Form
     readonly MemoryMappedViewAccessor channel;
 
     List<string> parts, prepared;
-    long focusAfter, sentAt, nextAt;
+    long focusAfter, activationDeadline, sentAt, nextAt;
     int offset, pendingUnits, sequence, run = Guid.NewGuid().GetHashCode();
-    bool dragging, running, focusing, pauseRequested, registered;
+    bool dragging, running, focusing, awaitingActivation, pauseRequested, registered;
     string pauseReason;
     Point relativePoint;
     IntPtr window, focus;
@@ -270,12 +270,9 @@ internal sealed class CaretType : Form
                 return;
             }
         }
-        marker.Hide();
-        uint currentProcess;
-        Native.GetWindowThreadProcessId(window, out currentProcess);
-        if (currentProcess != process || !Native.IsWindow(window) || !Native.SetForegroundWindow(window))
+        if (!TargetWindowExists())
         {
-            status.Text = "Could not activate the saved window. Pick the target again.";
+            status.Text = "The saved window has closed. Drag to the target again.";
             return;
         }
         if (!Native.RegisterHotKey(Handle, HotkeyId, 0x4000, 0x1B))
@@ -284,22 +281,89 @@ internal sealed class CaretType : Form
             return;
         }
         registered = true;
-        if (parts == null)
+        marker.Hide();
+        if (!Native.SetForegroundWindow(window) && Native.GetForegroundWindow() != window)
         {
-            Point point = relativePoint;
-            if (!Native.ClientToScreen(window, ref point)
-                || Root(Native.WindowFromPoint(point)) != window
-                || !Native.SetCursorPos(point.X, point.Y) || !Native.Click())
-            {
-                End("The input point could not be clicked. Pick it again.", true);
-                return;
-            }
+            End("Windows did not activate the saved window. Bring it into view and retry.", false);
+            return;
         }
         focusing = true;
+        awaitingActivation = true;
         prepared = fresh;
-        focusAfter = clock.ElapsedMilliseconds + 200;
-        status.Text = "Checking target focus...";
+        long now = clock.ElapsedMilliseconds;
+        focusAfter = now + 50;
+        activationDeadline = now + 800;
+        status.Text = "Waiting for the target window...";
         UpdateButtons();
+    }
+
+    bool TargetWindowExists()
+    {
+        uint currentProcess;
+        return Native.GetWindowThreadProcessId(window, out currentProcess) != 0 && currentProcess == process;
+    }
+
+    void AdvanceFocus(long now)
+    {
+        if (awaitingActivation)
+        {
+            if (!TargetWindowExists() || (now >= activationDeadline && Native.GetForegroundWindow() != window))
+            {
+                End("The target did not become the foreground window. Bring it into view and retry.", false);
+                return;
+            }
+            if (Native.GetForegroundWindow() != window) return;
+            if (parts == null && !ClickTarget()) return;
+            awaitingActivation = false;
+            focusAfter = now + 150;
+            status.Text = "Checking target input focus...";
+            return;
+        }
+        IntPtr found = FocusAt(window);
+        if (found == IntPtr.Zero || (parts != null && found != focus))
+        {
+            End("The input focus could not be confirmed. Pick the field and retry.", false);
+            return;
+        }
+        if (parts == null)
+        {
+            parts = prepared;
+            prepared = null;
+            offset = 0;
+            run++;
+            focus = found;
+        }
+        running = true;
+        focusing = false;
+        nextAt = now;
+        UpdateButtons();
+    }
+
+    bool ClickTarget()
+    {
+        Point point = relativePoint;
+        if (!Native.ClientToScreen(window, ref point) || Root(Native.WindowFromPoint(point)) != window)
+        {
+            End("The saved point is covered or outside the target. Drag to the input box again.", false);
+            return false;
+        }
+        if (!Native.SetCursorPos(point.X, point.Y) || Cursor.Position != point)
+        {
+            End("The cursor could not reach the saved point. Make the target visible and retry.", false);
+            return false;
+        }
+        if (Native.GetForegroundWindow() != window || Root(Native.WindowFromPoint(point)) != window)
+        {
+            End("The target changed before the click. Bring it into view and retry.", false);
+            return false;
+        }
+        uint sent = Native.Click();
+        if (sent != 2)
+        {
+            End("Windows accepted " + sent + "/2 mouse events. If the target was opened as administrator, reopen it normally.", false);
+            return false;
+        }
+        return true;
     }
 
     void Tick()
@@ -314,27 +378,7 @@ internal sealed class CaretType : Form
             return;
         }
         RefreshMarker();
-        if (focusing && now >= focusAfter)
-        {
-            IntPtr found = FocusAt(window);
-            if (found == IntPtr.Zero || (parts != null && found != focus))
-            {
-                End("Target focus changed. Pick the field again to start a new run.", false);
-                return;
-            }
-            if (parts == null)
-            {
-                parts = prepared;
-                prepared = null;
-                offset = 0;
-                run++;
-                focus = found;
-            }
-            running = true;
-            focusing = false;
-            nextAt = now;
-            UpdateButtons();
-        }
+        if (focusing && now >= focusAfter) AdvanceFocus(now);
         if (!running) return;
         if (FocusAt(window) != focus && !pauseRequested)
             RequestPause("Paused because target focus changed.");
@@ -412,7 +456,7 @@ internal sealed class CaretType : Form
             Native.UnregisterHotKey(Handle, HotkeyId);
             registered = false;
         }
-        running = focusing = pauseRequested = false;
+        running = focusing = awaitingActivation = pauseRequested = false;
         prepared = null;
         if (discard) parts = null;
         status.Text = message;
@@ -479,19 +523,18 @@ internal sealed class CaretType : Form
         [StructLayout(LayoutKind.Sequential)]
         struct Input { public int Type; public MouseInput Mouse; }
 
-        public static bool Click()
+        public static uint Click()
         {
             var input = new[] {
                 new Input { Mouse = new MouseInput { Flags = 2 } },
                 new Input { Mouse = new MouseInput { Flags = 4 } }
             };
-            return SendInput(2, input, Marshal.SizeOf(typeof(Input))) == 2;
+            return SendInput(2, input, Marshal.SizeOf(typeof(Input)));
         }
         [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
         [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
-        [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr hwnd, ref Point point);
         [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref Point point);
         [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);

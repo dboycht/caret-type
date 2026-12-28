@@ -19,7 +19,7 @@ CaretType 在选中的输入位置分批提交文字。控制窗口通过进程�
    & "$env:WINDIR\System32\regsvr32.exe" (Resolve-Path .\out\CaretTypeTsf.dll).Path
    ```
 
-4. 用普通权限运行 `out\CaretType.exe`，用 `out\CaretType.exe --test` 单独打开原生禁粘贴测试窗。用 64 位桌面浏览器打开仓库内的 `paste-test.html` 可以做网页对照。
+4. 在普通权限终端分别运行 `out\CaretType.exe` 和 `out\CaretType.exe --test`，打开主窗口和原生禁粘贴测试窗。管理员终端用于注册 DLL。从管理员终端启动的测试窗可能会拒绝普通权限主程序发出的定位点击。用 64 位桌面浏览器打开仓库内的 `paste-test.html` 可以做网页对照。
 
 ## 验收
 
