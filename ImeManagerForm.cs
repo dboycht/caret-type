@@ -141,17 +141,23 @@ internal sealed class ImeManagerForm : Form
             dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
             dialog.ShowInTaskbar = false;
             dialog.MaximizeBox = dialog.MinimizeBox = false;
-            dialog.ClientSize = new Size(410, 205);
+            dialog.ClientSize = new Size(480, 320);
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22),
-                ColumnCount = 1, RowCount = 3 };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+                ColumnCount = 1, RowCount = 4 };
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var details = new Label {
+                Text = "版本 " + AppInfo.Version + "\n作者 " + AppInfo.Author + "\n许可证 " + AppInfo.LicenseName + "\n" + AppInfo.RepoUrl
+                    + "\n\nWindows x64 · 原型\n在选定位置按设定节奏提交文本，按 Esc 暂停。",
+                AutoSize = true, Anchor = AnchorStyles.Left, Font = CaretStyle.Body, ForeColor = CaretStyle.Muted
+            };
             layout.Controls.Add(CaretStyle.Label("CaretType", true), 0, 0);
-            layout.Controls.Add(CaretStyle.Label("Windows x64 · 原型\n\n在选定位置按设定节奏提交文本，按 Esc 暂停。", false), 0, 1);
-            var button = new CaretButton { DialogResult = DialogResult.OK };
+            layout.Controls.Add(details, 0, 1);
+            var button = new CaretButton { DialogResult = DialogResult.OK, Anchor = AnchorStyles.Right };
             button.Configure("关闭", true);
-            layout.Controls.Add(button, 0, 2);
+            layout.Controls.Add(button, 0, 3);
             dialog.Controls.Add(layout);
             dialog.AcceptButton = dialog.CancelButton = button;
             dialog.ShowDialog(owner);

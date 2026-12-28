@@ -184,7 +184,17 @@ internal sealed class CaretType : Form
         timer.Tick += delegate { Tick(); };
         timer.Start();
         RefreshImeStatus();
+        ApplyMinimumSize(layout, inputMethod);
+        DpiChangedAfterParent += delegate { ApplyMinimumSize(layout, inputMethod); };
         UpdateButtons();
+    }
+
+    void ApplyMinimumSize(TableLayoutPanel layout, TableLayoutPanel strip)
+    {
+        // Keep the minimum outer width at the designed default client width so nested non-wrapping rows never clip.
+        int minOuterW = SizeFromClientSize(ClientSize).Width;
+        int minOuterH = SizeFromClientSize(new Size(0, (int)Math.Round(430 * DeviceDpi / 96.0))).Height;
+        MinimumSize = new Size(minOuterW, minOuterH);
     }
 
     Control BuildHeader()
