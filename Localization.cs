@@ -277,7 +277,9 @@ internal static class L10n
         { "AboutLicense", new[] { "许可证 {0}", "License {0}", "ライセンス {0}" } },
         { "AboutPlatform", new[] { "Windows x64 · 原型", "Windows x64 · Prototype", "Windows x64 · プロトタイプ" } },
         { "LanguageLabel", new[] { "界面语言", "Interface language", "表示言語" } },
-        { "LanguageSystem", new[] { "跟随系统", "Use system language", "システムに従う" } }
+        { "LanguageSystem", new[] { "跟随系统", "Use system language", "システムに従う" } },
+        { "TopMostOff", new[] { "窗口置顶", "Always on top", "常に手前に表示" } },
+        { "TopMostOn", new[] { "取消置顶", "Stop always on top", "最前面表示を解除" } }
     };
     static bool initialized;
     static int current;

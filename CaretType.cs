@@ -25,7 +25,7 @@ internal sealed class CaretType : Form
     readonly Label intervalLabel = CaretStyle.Label("", false);
     readonly Label intervalTail = CaretStyle.Label("", false);
     readonly CaretButton pick = new CaretButton(), start = new CaretButton(), pause = new CaretButton();
-    readonly CaretButton ime = new CaretButton(), about = new CaretButton();
+    readonly CaretButton ime = new CaretButton(), about = new CaretButton(), topmost = new CaretButton();
     readonly ComboBox language = new ComboBox();
     readonly NumericUpDown speed = new NumericUpDown();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
@@ -132,6 +132,7 @@ internal sealed class CaretType : Form
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(560, 430);
         ClientSize = new Size(680, 545);
+        TopMost = AppSettings.ReadTopMost();
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(21, 12, 21, 12),
             ColumnCount = 1, RowCount = 6 };
@@ -183,6 +184,7 @@ internal sealed class CaretType : Form
             RefreshImeStatus();
         };
         about.Click += delegate { ImeManagerForm.ShowAbout(this); };
+        topmost.Click += delegate { ToggleTopMost(); };
         pick.MouseDown += BeginPick;
         pick.MouseUp += FinishPick;
         pick.MouseCaptureChanged += delegate {
@@ -274,9 +276,10 @@ internal sealed class CaretType : Form
 
     Control BuildHeader()
     {
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1 };
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1 };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 43));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         Bitmap appImage = Icon.ToBitmap();
@@ -299,9 +302,12 @@ internal sealed class CaretType : Form
             ApplyLanguage();
         };
         header.Controls.Add(language, 2, 0);
+        topmost.Anchor = AnchorStyles.Right;
+        topmost.Margin = new Padding(0, 0, 10, 0);
+        header.Controls.Add(topmost, 3, 0);
         about.Configure(L10n.T("AboutButton"), false);
         about.Anchor = AnchorStyles.Right;
-        header.Controls.Add(about, 3, 0);
+        header.Controls.Add(about, 4, 0);
         return header;
     }
 
@@ -374,12 +380,26 @@ internal sealed class CaretType : Form
         intervalLabel.Text = L10n.T("IntervalLabel");
         intervalTail.Text = L10n.T("IntervalTail");
         speed.AccessibleName = L10n.T("IntervalAccessible");
+        UpdateTopMostButton();
         ImeSetup.State state = ImeSetup.ReadState();
         UpdateImeStateText(state);
         if (!running && !focusing && !dragging && parts == null)
             status.Text = state.Ready ? L10n.T("StatusReady") : L10n.T("StatusInstallFirst");
         FitToContent();
         UpdateButtons();
+    }
+
+    void UpdateTopMostButton()
+    {
+        topmost.Configure(TopMost ? L10n.T("TopMostOn") : L10n.T("TopMostOff"), TopMost);
+    }
+
+    void ToggleTopMost()
+    {
+        TopMost = !TopMost;
+        AppSettings.WriteTopMost(TopMost);
+        UpdateTopMostButton();
+        FitToContent();
     }
 
     void UpdateButtons()
