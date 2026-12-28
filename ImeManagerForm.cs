@@ -10,6 +10,8 @@ internal sealed class ImeManagerForm : Form
     readonly Label detail = new Label();
     readonly Label feedback = new Label();
     readonly CaretButton install = new CaretButton(), remove = new CaretButton(), close = new CaretButton();
+    TableLayoutPanel layout;
+    FlowLayoutPanel actions;
     bool busy;
 
     internal ImeManagerForm(Icon icon)
@@ -23,7 +25,7 @@ internal sealed class ImeManagerForm : Form
         MinimizeBox = MaximizeBox = false;
         ClientSize = new Size(500, 305);
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22),
+        layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22),
             ColumnCount = 1, RowCount = 4 };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -35,7 +37,7 @@ internal sealed class ImeManagerForm : Form
         layout.Controls.Add(detail, 0, 1);
         feedback.Dock = DockStyle.Fill;
         layout.Controls.Add(feedback, 0, 2);
-        var actions = CaretStyle.ButtonRow();
+        actions = CaretStyle.ButtonRow();
         install.Configure(L10n.T("InstallButton"), true);
         remove.Configure(L10n.T("RemoveButton"), false);
         close.Configure(L10n.T("CloseButton"), false);
@@ -43,10 +45,6 @@ internal sealed class ImeManagerForm : Form
         CancelButton = close;
         actions.Controls.AddRange(new Control[] { install, remove, close });
         layout.Controls.Add(actions, 0, 3);
-        int actionWidth = 0;
-        foreach (Control action in actions.Controls)
-            actionWidth += action.GetPreferredSize(Size.Empty).Width + action.Margin.Horizontal;
-        ClientSize = new Size(Math.Max(600, actionWidth + layout.Padding.Horizontal + 24), 305);
         Controls.Add(layout);
 
         install.Click += async delegate { await Manage(true); };
@@ -56,6 +54,24 @@ internal sealed class ImeManagerForm : Form
                 await Manage(false);
         };
         RefreshState();
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        FitToContent();
+    }
+
+    void FitToContent()
+    {
+        if (layout == null || actions == null) return;
+        layout.PerformLayout();
+        int actionWidth = 0;
+        foreach (Control action in actions.Controls)
+            actionWidth += action.GetPreferredSize(Size.Empty).Width + action.Margin.Horizontal;
+        int neededClientWidth = actionWidth + layout.Padding.Horizontal + 24;
+        if (ClientSize.Width < Math.Max(600, neededClientWidth))
+            ClientSize = new Size(Math.Max(600, neededClientWidth), ClientSize.Height);
     }
 
     void RefreshState()
@@ -76,6 +92,7 @@ internal sealed class ImeManagerForm : Form
             detail.Text = L10n.T("ManagerNotInstalled");
         if (!ImeSetup.HasPackage && !state.HasRegistration)
             detail.Text += L10n.T("ManagerNoPackageSuffix");
+        FitToContent();
     }
 
     async Task Manage(bool installing)

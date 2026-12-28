@@ -17,6 +17,8 @@ CaretType 在选中的输入位置分批提交文字。控制窗口通过进程�
 
 手动选择的语言保存在当前用户的 `HKCU\Software\CaretType\Language`（`zh-Hans` / `en` / `ja`）；选择「跟随系统」时保存为 `system`。切换后主窗口立即刷新，下次启动保持；输入法管理和关于窗口使用当前选择的语言。界面语言与 CaretType 输入法提供的简体中文/英语（美国）输入配置相互独立。
 
+主窗口和管理窗口会按当前语言与系统缩放自动调整宽度，避免界面文字被裁切。
+
 ## 在 Windows x64 构建
 
 1. 使用有仓库访问权限的 GitHub 账号克隆源码。测试机需要 .NET Framework 4.8、Visual Studio 或 Build Tools 的「使用 C++ 的桌面开发」工作负载和 Windows SDK。

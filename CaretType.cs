@@ -34,6 +34,8 @@ internal sealed class CaretType : Form
     readonly Mutex gate;
     readonly MemoryMappedFile mapping;
     readonly MemoryMappedViewAccessor channel;
+    TableLayoutPanel contentLayout;
+    Control headerRow, inputMethodRow, actionRow;
 
     List<string> parts, prepared;
     long focusAfter, activationDeadline, sentAt, nextAt;
@@ -131,13 +133,15 @@ internal sealed class CaretType : Form
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(21, 12, 21, 12),
             ColumnCount = 1, RowCount = 6 };
+        contentLayout = layout;
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 63));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));
-        layout.Controls.Add(BuildHeader(), 0, 0);
+        headerRow = BuildHeader();
+        layout.Controls.Add(headerRow, 0, 0);
 
         var inputMethod = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White,
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -146,6 +150,7 @@ internal sealed class CaretType : Form
         inputMethod.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         inputMethod.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         inputMethod.Controls.Add(imeStatus, 0, 0);
+        inputMethodRow = inputMethod;
         ime.Anchor = AnchorStyles.Right;
         inputMethod.Controls.Add(ime, 1, 0);
         layout.Controls.Add(inputMethod, 0, 1);
@@ -161,7 +166,8 @@ internal sealed class CaretType : Form
         text.BackColor = Color.White;
         text.ForeColor = CaretStyle.Ink;
         layout.Controls.Add(text, 0, 3);
-        layout.Controls.Add(BuildActions(), 0, 4);
+        actionRow = BuildActions();
+        layout.Controls.Add(actionRow, 0, 4);
         status.Dock = DockStyle.Fill;
         status.TextAlign = ContentAlignment.MiddleLeft;
         status.Padding = new Padding(8, 0, 4, 0);
@@ -194,14 +200,28 @@ internal sealed class CaretType : Form
         timer.Start();
         RefreshImeStatus();
         ApplyLanguage();
-        ApplyMinimumSize();
-        DpiChangedAfterParent += delegate { ApplyMinimumSize(); };
+        DpiChangedAfterParent += delegate { FitToContent(); };
         UpdateButtons();
     }
 
-    void ApplyMinimumSize()
+    protected override void OnLoad(EventArgs e)
     {
-        MinimumSize = SizeFromClientSize(ClientSize);
+        base.OnLoad(e);
+        FitToContent();
+    }
+
+    void FitToContent()
+    {
+        if (contentLayout == null) return;
+        contentLayout.PerformLayout();
+        int contentWidth = inputLabel.GetPreferredSize(Size.Empty).Width;
+        contentWidth = Math.Max(contentWidth, headerRow.PreferredSize.Width + headerRow.Margin.Horizontal);
+        contentWidth = Math.Max(contentWidth, inputMethodRow.PreferredSize.Width + inputMethodRow.Margin.Horizontal);
+        contentWidth = Math.Max(contentWidth, actionRow.PreferredSize.Width + actionRow.Margin.Horizontal);
+        int neededClientWidth = contentWidth + contentLayout.Padding.Horizontal + 6;
+        if (ClientSize.Width < neededClientWidth)
+            ClientSize = new Size(neededClientWidth, ClientSize.Height);
+        MinimumSize = SizeFromClientSize(new Size(Math.Max(680, neededClientWidth), ClientSize.Height));
     }
 
     Control BuildHeader()
@@ -290,6 +310,10 @@ internal sealed class CaretType : Form
             language.Items.Add("简体中文");
             language.Items.Add("English");
             language.Items.Add("日本語");
+            int widestItem = 0;
+            foreach (object item in language.Items)
+                widestItem = Math.Max(widestItem, TextRenderer.MeasureText(item.ToString(), language.Font).Width);
+            language.Width = Math.Max(170, widestItem + 32);
             language.SelectedIndex = (int)L10n.Setting;
             language.AccessibleName = L10n.T("LanguageLabel");
         }
@@ -306,6 +330,7 @@ internal sealed class CaretType : Form
         UpdateImeStateText(state);
         if (!running && !focusing && !dragging && parts == null)
             status.Text = state.Ready ? L10n.T("StatusReady") : L10n.T("StatusInstallFirst");
+        FitToContent();
         UpdateButtons();
     }
 
