@@ -9,7 +9,7 @@ internal sealed class ImeManagerForm : Form
 {
     readonly Label detail = new Label();
     readonly Label feedback = new Label();
-    readonly Button install = new Button(), remove = new Button(), close = new Button();
+    readonly CaretButton install = new CaretButton(), remove = new CaretButton(), close = new CaretButton();
     bool busy;
 
     internal ImeManagerForm(Icon icon)
@@ -36,9 +36,9 @@ internal sealed class ImeManagerForm : Form
         feedback.Dock = DockStyle.Fill;
         layout.Controls.Add(feedback, 0, 2);
         var actions = CaretStyle.ButtonRow();
-        CaretStyle.Button(install, "安装输入法", true);
-        CaretStyle.Button(remove, "卸载输入法", false);
-        CaretStyle.Button(close, "关闭", false);
+        install.Configure("安装输入法", true);
+        remove.Configure("卸载输入法", false);
+        close.Configure("关闭", false);
         close.DialogResult = DialogResult.Cancel;
         CancelButton = close;
         actions.Controls.AddRange(new Control[] { install, remove, close });
@@ -63,8 +63,7 @@ internal sealed class ImeManagerForm : Form
         remove.Text = state.HasRegistration ? "卸载输入法" : "清理组件文件";
         close.Enabled = !busy;
         if (state.Ready)
-            detail.Text = "输入法已注册。使用 Win+Space 选择 CaretType。\n\n"
-                + "如需移除，先切回原输入法，再点击「卸载输入法」。";
+            detail.Text = "已注册。按 Win+Space 选择 CaretType。\n\n卸载前请切回原输入法。";
         else if (state.HasRegistration)
             detail.Text = "检测到不完整的 CaretType 注册。请先卸载，再重新安装。";
         else if (state.HasManagedFile)
@@ -150,8 +149,8 @@ internal sealed class ImeManagerForm : Form
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.Controls.Add(CaretStyle.Label("CaretType", true), 0, 0);
             layout.Controls.Add(CaretStyle.Label("Windows x64 · 原型\n\n在选定位置按设定节奏提交文本，按 Esc 暂停。", false), 0, 1);
-            var button = new Button { DialogResult = DialogResult.OK };
-            CaretStyle.Button(button, "关闭", true);
+            var button = new CaretButton { DialogResult = DialogResult.OK };
+            button.Configure("关闭", true);
             layout.Controls.Add(button, 0, 2);
             dialog.Controls.Add(layout);
             dialog.AcceptButton = dialog.CancelButton = button;

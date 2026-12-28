@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -28,21 +29,44 @@ internal static class CaretStyle
         };
     }
 
-    internal static void Button(Button button, string text, bool primary)
-    {
-        button.Text = text;
-        button.AutoSize = true;
-        button.FlatStyle = FlatStyle.Flat;
-        button.UseVisualStyleBackColor = false;
-        button.Padding = new Padding(9, 4, 9, 4);
-        button.FlatAppearance.BorderColor = primary ? Accent : Border;
-        button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(0, 75, 150) : Color.FromArgb(225, 236, 248);
-        button.BackColor = primary ? Accent : Color.White;
-        button.ForeColor = primary ? Color.White : Ink;
-    }
-
     internal static FlowLayoutPanel ButtonRow()
     {
         return new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
+    }
+}
+
+internal sealed class CaretButton : Button
+{
+    bool primary;
+
+    internal CaretButton()
+    {
+        AutoSize = true;
+        FlatStyle = FlatStyle.Flat;
+        UseVisualStyleBackColor = false;
+        Padding = new Padding(9, 4, 9, 4);
+        RefreshColors();
+    }
+
+    internal void Configure(string text, bool isPrimary)
+    {
+        Text = text;
+        primary = isPrimary;
+        RefreshColors();
+    }
+
+    protected override void OnEnabledChanged(EventArgs e)
+    {
+        base.OnEnabledChanged(e);
+        RefreshColors();
+    }
+
+    void RefreshColors()
+    {
+        bool highlighted = primary && Enabled;
+        BackColor = !Enabled ? Color.FromArgb(233, 237, 242) : highlighted ? CaretStyle.Accent : Color.White;
+        ForeColor = !Enabled ? CaretStyle.Muted : highlighted ? Color.White : CaretStyle.Ink;
+        FlatAppearance.BorderColor = highlighted ? CaretStyle.Accent : CaretStyle.Border;
+        FlatAppearance.MouseOverBackColor = highlighted ? Color.FromArgb(0, 75, 150) : Color.FromArgb(225, 236, 248);
     }
 }

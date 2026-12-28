@@ -21,8 +21,8 @@ internal sealed class CaretType : Form
     readonly TextBox text = new TextBox();
     readonly Label status = new Label();
     readonly Label imeStatus = CaretStyle.Label("", false);
-    readonly Button pick = new Button(), start = new Button(), pause = new Button();
-    readonly Button ime = new Button(), about = new Button();
+    readonly CaretButton pick = new CaretButton(), start = new CaretButton(), pause = new CaretButton();
+    readonly CaretButton ime = new CaretButton(), about = new CaretButton();
     readonly NumericUpDown speed = new NumericUpDown();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly TargetMarker marker = new TargetMarker();
@@ -122,7 +122,7 @@ internal sealed class CaretType : Form
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(21, 12, 21, 12),
             ColumnCount = 1, RowCount = 6 };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 63));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 51));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -130,9 +130,11 @@ internal sealed class CaretType : Form
         layout.Controls.Add(BuildHeader(), 0, 0);
 
         var inputMethod = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White,
-            ColumnCount = 2, RowCount = 1, Padding = new Padding(8, 0, 5, 0) };
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2, RowCount = 1, Padding = new Padding(8, 6, 5, 6) };
         inputMethod.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         inputMethod.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        inputMethod.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         inputMethod.Controls.Add(imeStatus, 0, 0);
         ime.Anchor = AnchorStyles.Right;
         inputMethod.Controls.Add(ime, 1, 0);
@@ -197,7 +199,7 @@ internal sealed class CaretType : Form
         logo.Disposed += delegate { appImage.Dispose(); };
         header.Controls.Add(logo, 0, 0);
         header.Controls.Add(CaretStyle.Label("CaretType", true), 1, 0);
-        CaretStyle.Button(about, "关于", false);
+        about.Configure("关于", false);
         about.Anchor = AnchorStyles.Right;
         header.Controls.Add(about, 2, 0);
         return header;
@@ -206,9 +208,9 @@ internal sealed class CaretType : Form
     Control BuildActions()
     {
         var controls = CaretStyle.ButtonRow();
-        CaretStyle.Button(pick, "拖动定位", false);
-        CaretStyle.Button(start, "开始", true);
-        CaretStyle.Button(pause, "暂停", false);
+        pick.Configure("拖动定位", false);
+        start.Configure("开始", true);
+        pause.Configure("暂停", false);
         var row = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1 };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -235,7 +237,7 @@ internal sealed class CaretType : Form
         imeStatus.Text = state.Ready ? "Windows 输入法已注册" :
             state.HasRegistration ? "Windows 输入法注册不完整" :
             state.HasManagedFile ? "Windows 输入法已注销，组件待清理" : "Windows 输入法未安装";
-        CaretStyle.Button(ime, state.HasRegistration || state.HasManagedFile ? "管理输入法" : "安装输入法", !state.Ready);
+        ime.Configure(state.HasRegistration || state.HasManagedFile ? "管理输入法" : "安装输入法", !state.Ready);
         status.Text = state.Ready ? "按住「拖动定位」，在目标输入位置松开。" : "安装 CaretType 输入法后，按 Win+Space 选择它。";
     }
 
