@@ -1,9 +1,9 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 internal sealed class TargetMarker : Form
 {
-    static readonly Color Transparent = Color.Fuchsia;
     Point center;
 
     public TargetMarker()
@@ -13,10 +13,24 @@ internal sealed class TargetMarker : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         ClientSize = new Size(40, 40);
-        BackColor = Transparent;
-        TransparencyKey = Transparent;
+        BackColor = Color.White;
+        Opacity = 0.99;
         TopMost = true;
         DoubleBuffered = true;
+
+        using (var ring = new GraphicsPath())
+        using (var opening = new GraphicsPath())
+        {
+            ring.AddEllipse(5, 5, 30, 30);
+            opening.AddEllipse(11, 11, 18, 18);
+            var shape = new Region(ring);
+            shape.Exclude(opening);
+            shape.Union(new Rectangle(1, 18, 12, 5));
+            shape.Union(new Rectangle(27, 18, 12, 5));
+            shape.Union(new Rectangle(18, 1, 5, 12));
+            shape.Union(new Rectangle(18, 27, 5, 12));
+            Region = shape;
+        }
     }
 
     protected override bool ShowWithoutActivation { get { return true; } }

@@ -130,7 +130,6 @@ internal sealed class CaretType : Form
 
         var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
         Configure(pick, "Drag to target", false);
-        pick.Cursor = Cursors.Cross;
         Configure(start, "Start", true);
         Configure(pause, "Pause", false);
         speed.Minimum = 0;
@@ -147,15 +146,15 @@ internal sealed class CaretType : Form
 
         status.Text = "Hold Drag to target and release over the insertion point.";
         pick.MouseDown += BeginPick;
-        pick.MouseMove += delegate { if (dragging) marker.Place(Cursor.Position); };
         pick.MouseUp += FinishPick;
         pick.MouseCaptureChanged += delegate {
-            if (!dragging || pick.Capture) return;
+            if (!dragging || pick.Capture || IsDisposed || Disposing) return;
             BeginInvoke((Action)delegate {
                 if (!dragging || pick.Capture) return;
-                dragging = false;
-                status.Text = "Drag canceled.";
-                UpdateButtons();
+                if ((Control.MouseButtons & MouseButtons.Left) == 0)
+                    SaveTarget(Cursor.Position);
+                else
+                    CancelPick();
             });
         };
         start.Click += delegate { StartOrResume(); };
@@ -191,20 +190,36 @@ internal sealed class CaretType : Form
     void BeginPick(object sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        marker.Hide();
         dragging = true;
         pick.Capture = true;
+        pick.Cursor = Cursor.Current = Cursors.Cross;
         status.Text = "Release over the target input position.";
-        marker.Place(Cursor.Position);
         UpdateButtons();
     }
 
     void FinishPick(object sender, MouseEventArgs e)
     {
-        if (!dragging || e.Button != MouseButtons.Left) return;
+        if (dragging && e.Button == MouseButtons.Left) SaveTarget(Cursor.Position);
+    }
+
+    void EndPick()
+    {
         dragging = false;
         pick.Capture = false;
-        marker.Hide();
-        Point cursor = Cursor.Position;
+        pick.Cursor = Cursor.Current = Cursors.Default;
+    }
+
+    void CancelPick()
+    {
+        EndPick();
+        status.Text = "Drag canceled.";
+        UpdateButtons();
+    }
+
+    void SaveTarget(Point cursor)
+    {
+        EndPick();
         IntPtr candidate = Root(Native.WindowFromPoint(cursor));
         uint candidateProcess;
         Native.GetWindowThreadProcessId(candidate, out candidateProcess);
@@ -290,6 +305,14 @@ internal sealed class CaretType : Form
     void Tick()
     {
         long now = clock.ElapsedMilliseconds;
+        if (dragging)
+        {
+            if ((Control.MouseButtons & MouseButtons.Left) == 0)
+                SaveTarget(Cursor.Position);
+            else
+                Cursor.Current = Cursors.Cross;
+            return;
+        }
         RefreshMarker();
         if (focusing && now >= focusAfter)
         {
@@ -419,6 +442,7 @@ internal sealed class CaretType : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        if (dragging) EndPick();
         if (focusing || running)
         {
             RequestPause("Paused. Close again once sending has stopped.");
