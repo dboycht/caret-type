@@ -34,13 +34,15 @@ internal sealed class CaretType : Form
     readonly Mutex gate;
     readonly MemoryMappedFile mapping;
     readonly MemoryMappedViewAccessor channel;
+    InputMethodSwitcher inputMethodSwitcher;
+    InputMethodProfile previousInputMethod;
     TableLayoutPanel contentLayout;
     Control headerRow, inputMethodRow, actionRow;
 
     List<string> parts, prepared;
     long focusAfter, activationDeadline, sentAt, nextAt;
     int offset, pendingUnits, sequence, run = Guid.NewGuid().GetHashCode();
-    bool dragging, running, focusing, awaitingActivation, pauseRequested, registered, loadingLanguage;
+    bool dragging, running, focusing, awaitingActivation, pauseRequested, registered, loadingLanguage, inputMethodSwitched;
     string pauseReason;
     Point relativePoint;
     IntPtr window, focus;
@@ -222,6 +224,52 @@ internal sealed class CaretType : Form
         if (ClientSize.Width < neededClientWidth)
             ClientSize = new Size(neededClientWidth, ClientSize.Height);
         MinimumSize = SizeFromClientSize(new Size(Math.Max(680, neededClientWidth), ClientSize.Height));
+    }
+
+    bool EnsureCaretTypeInput()
+    {
+        if (inputMethodSwitcher == null)
+        {
+            try { inputMethodSwitcher = new InputMethodSwitcher(); }
+            catch (Exception) { return false; }
+        }
+        try
+        {
+            InputMethodProfile previous;
+            bool changed;
+            int error;
+            if (!inputMethodSwitcher.TryActivateCaretType(out previous, out changed, out error))
+                return false;
+            if (changed)
+            {
+                previousInputMethod = previous;
+                inputMethodSwitched = true;
+            }
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+
+    bool RestoreInputMethod()
+    {
+        if (!inputMethodSwitched || inputMethodSwitcher == null)
+        {
+            inputMethodSwitched = false;
+            return true;
+        }
+        int error = unchecked((int)0x80004005);
+        try
+        {
+            error = inputMethodSwitcher.Restore(previousInputMethod);
+            if (error != 0)
+            {
+                Thread.Sleep(80);
+                error = inputMethodSwitcher.Restore(previousInputMethod);
+            }
+        }
+        catch (Exception) { }
+        inputMethodSwitched = false;
+        return error == 0;
     }
 
     Control BuildHeader()
@@ -490,9 +538,14 @@ internal sealed class CaretType : Form
             run++;
             focus = found;
         }
+        if (!EnsureCaretTypeInput())
+        {
+            End(L10n.T("StatusAutoSwitchFailed", Progress()), false);
+            return;
+        }
         running = true;
         focusing = false;
-        nextAt = now;
+        nextAt = now + (inputMethodSwitched ? 120 : 0);
         UpdateButtons();
     }
 
@@ -615,7 +668,7 @@ internal sealed class CaretType : Form
         running = focusing = awaitingActivation = pauseRequested = false;
         prepared = null;
         if (discard) parts = null;
-        status.Text = message;
+        status.Text = RestoreInputMethod() ? message : L10n.T("StatusRestoreFailed");
         UpdateButtons();
     }
 
@@ -653,6 +706,7 @@ internal sealed class CaretType : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        RestoreInputMethod();
         timer.Dispose();
         marker.Dispose();
         channel.Dispose();

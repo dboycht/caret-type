@@ -157,6 +157,14 @@ internal static class L10n
             "输入法未确认。请在目标窗口按 Win+Space 选择 CaretType，再点击「继续」。{0}",
             "The input method did not confirm. In the target window, choose CaretType with Win+Space, then click \"Resume\".{0}",
             "入力方式が確認できませんでした。対象ウィンドウで Win+Space を押して CaretType を選び、「再開」をクリックしてください。{0}" } },
+        { "StatusAutoSwitchFailed", new[] {
+            "无法自动切换输入法。请用 Win+Space 选 CaretType 后重试。{0}",
+            "Could not switch input method. Choose CaretType with Win+Space and try again.{0}",
+            "入力方式を自動で切り替えられませんでした。Win+Space で CaretType を選び、再試行してください。{0}" } },
+        { "StatusRestoreFailed", new[] {
+            "未能自动恢复输入法，请用 Win+Space 切回。",
+            "Could not restore input method; switch back with Win+Space.",
+            "入力方式を元に戻せませんでした。Win+Space で切り替えてください。" } },
         { "StatusTyping", new[] {
             "正在输入 · Esc 暂停{0}",
             "Typing · Esc to pause{0}",

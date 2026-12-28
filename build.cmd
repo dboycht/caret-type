@@ -15,7 +15,7 @@ if not exist out mkdir out
 if exist out\CaretType.exe.config del /q out\CaretType.exe.config
 cl /nologo /std:c++17 /O2 /W3 /MT /LD /EHsc /utf-8 /Fo"out\CaretTypeTsf.obj" CaretTypeTsf.cpp /link /MACHINE:X64 /DEF:CaretTypeTsf.def /OUT:out\CaretTypeTsf.dll /IMPLIB:out\CaretTypeTsf.lib ole32.lib uuid.lib user32.lib advapi32.lib
 if errorlevel 1 goto failed
-"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /out:out\CaretType.exe /win32icon:CaretType.ico /win32manifest:CaretType.manifest /resource:out\CaretTypeTsf.dll,CaretType.Tsf.x64.dll /resource:README.md,CaretType.README.md /resource:LICENSE,CaretType.LICENSE /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll CaretType.cs SendText.cs TargetMarker.cs CaretStyle.cs ImeSetup.cs ImeManagerForm.cs Localization.cs
+"%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /out:out\CaretType.exe /win32icon:CaretType.ico /win32manifest:CaretType.manifest /resource:out\CaretTypeTsf.dll,CaretType.Tsf.x64.dll /resource:README.md,CaretType.README.md /resource:LICENSE,CaretType.LICENSE /resource:THIRD-PARTY-NOTICES.md,CaretType.THIRD-PARTY-NOTICES.md /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll CaretType.cs SendText.cs TargetMarker.cs CaretStyle.cs ImeSetup.cs ImeManagerForm.cs Localization.cs InputMethodSwitcher.cs
 if errorlevel 1 goto failed
 echo Built single-file out\CaretType.exe.
 popd
