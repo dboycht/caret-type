@@ -238,7 +238,7 @@ internal sealed class CaretType : Form
         speed.Minimum = 0;
         speed.Maximum = 1000;
         speed.Increment = 5;
-        speed.Value = 35;
+        speed.Value = 15;
         speed.Width = 63;
         speed.AccessibleName = "输入间隔，毫秒";
         interval.Controls.AddRange(new Control[] {
