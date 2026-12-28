@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Globalization;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
@@ -24,15 +23,16 @@ internal sealed class CaretType : Form
     readonly Button pick = new Button(), start = new Button(), pause = new Button();
     readonly NumericUpDown speed = new NumericUpDown();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+    readonly TargetMarker marker = new TargetMarker();
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly Mutex gate;
     readonly MemoryMappedFile mapping;
     readonly MemoryMappedViewAccessor channel;
 
     List<string> parts, prepared;
-    long pickUntil, focusAfter, sentAt, nextAt;
-    int offset, sequence, run = Guid.NewGuid().GetHashCode();
-    bool running, focusing, pauseRequested, registered;
+    long focusAfter, sentAt, nextAt;
+    int offset, pendingUnits, sequence, run = Guid.NewGuid().GetHashCode();
+    bool dragging, running, focusing, pauseRequested, registered;
     string pauseReason;
     Point relativePoint;
     IntPtr window, focus;
@@ -129,32 +129,38 @@ internal sealed class CaretType : Form
         layout.Controls.Add(text, 0, 1);
 
         var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
-        Configure(pick, "Pick target (3 s)", false);
+        Configure(pick, "Drag to target", false);
+        pick.Cursor = Cursors.Cross;
         Configure(start, "Start", true);
         Configure(pause, "Pause", false);
-        speed.Minimum = 30;
+        speed.Minimum = 0;
         speed.Maximum = 1000;
-        speed.Increment = 10;
-        speed.Value = 90;
+        speed.Increment = 5;
+        speed.Value = 35;
         speed.Width = 66;
         controls.Controls.AddRange(new Control[] { pick, start, pause,
-            new Label { Text = "Interval (ms)", AutoSize = true, Margin = new Padding(12, 8, 3, 0) }, speed });
+            new Label { Text = "Interval (ms, 0 = Fast)", AutoSize = true, Margin = new Padding(12, 8, 3, 0) }, speed });
         layout.Controls.Add(controls, 0, 2);
         status.Dock = DockStyle.Fill;
         layout.Controls.Add(status, 0, 3);
         Controls.Add(layout);
 
-        status.Text = "Pick the target, then point at its input box before the countdown ends.";
-        pick.Click += delegate {
-            pickUntil = clock.ElapsedMilliseconds + 3000;
-            parts = null;
-            window = IntPtr.Zero;
-            status.Text = "Point at the target input box now.";
-            UpdateButtons();
+        status.Text = "Hold Drag to target and release over the insertion point.";
+        pick.MouseDown += BeginPick;
+        pick.MouseMove += delegate { if (dragging) marker.Place(Cursor.Position); };
+        pick.MouseUp += FinishPick;
+        pick.MouseCaptureChanged += delegate {
+            if (!dragging || pick.Capture) return;
+            BeginInvoke((Action)delegate {
+                if (!dragging || pick.Capture) return;
+                dragging = false;
+                status.Text = "Drag canceled.";
+                UpdateButtons();
+            });
         };
         start.Click += delegate { StartOrResume(); };
         pause.Click += delegate { RequestPause("Paused."); };
-        timer.Interval = 20;
+        timer.Interval = 10;
         timer.Tick += delegate { Tick(); };
         timer.Start();
         UpdateButtons();
@@ -175,32 +181,61 @@ internal sealed class CaretType : Form
 
     void UpdateButtons()
     {
-        pick.Enabled = !running && !focusing && pickUntil == 0;
-        start.Enabled = pick.Enabled && window != IntPtr.Zero;
+        pick.Enabled = !running && !focusing;
+        start.Enabled = pick.Enabled && !dragging && window != IntPtr.Zero;
         start.Text = parts == null ? "Start" : "Resume";
         pause.Enabled = running || focusing;
         text.ReadOnly = running || focusing || parts != null;
     }
 
-    void CaptureTarget()
+    void BeginPick(object sender, MouseEventArgs e)
     {
-        pickUntil = 0;
+        if (e.Button != MouseButtons.Left) return;
+        dragging = true;
+        pick.Capture = true;
+        status.Text = "Release over the target input position.";
+        marker.Place(Cursor.Position);
+        UpdateButtons();
+    }
+
+    void FinishPick(object sender, MouseEventArgs e)
+    {
+        if (!dragging || e.Button != MouseButtons.Left) return;
+        dragging = false;
+        pick.Capture = false;
+        marker.Hide();
         Point cursor = Cursor.Position;
         IntPtr candidate = Root(Native.WindowFromPoint(cursor));
-        Native.GetWindowThreadProcessId(candidate, out process);
+        uint candidateProcess;
+        Native.GetWindowThreadProcessId(candidate, out candidateProcess);
         var point = cursor;
-        if (candidate != IntPtr.Zero && process != Native.GetCurrentProcessId()
+        if (candidate != IntPtr.Zero && candidateProcess != Native.GetCurrentProcessId()
             && Native.ScreenToClient(candidate, ref point))
         {
             window = candidate;
+            process = candidateProcess;
             relativePoint = point;
+            parts = null;
             status.Text = "Target saved. Click Start to focus the input box and send text.";
+            marker.Place(cursor);
         }
         else
         {
-            status.Text = "No external target selected. Pick again.";
+            status.Text = "Drop over an external input box to set a target.";
         }
         UpdateButtons();
+    }
+
+    void RefreshMarker()
+    {
+        if (dragging) return;
+        Point point = relativePoint;
+        if (!running && !focusing && Visible && WindowState != FormWindowState.Minimized
+            && window != IntPtr.Zero && Native.ClientToScreen(window, ref point)
+            && Root(Native.WindowFromPoint(point)) == window)
+            marker.Place(point);
+        else
+            marker.Hide();
     }
 
     void StartOrResume()
@@ -213,13 +248,14 @@ internal sealed class CaretType : Form
         List<string> fresh = null;
         if (parts == null)
         {
-            try { fresh = TextParts(text.Text); }
+            try { fresh = SendText.Split(text.Text); }
             catch (ArgumentException ex)
             {
                 status.Text = ex.Message;
                 return;
             }
         }
+        marker.Hide();
         uint currentProcess;
         Native.GetWindowThreadProcessId(window, out currentProcess);
         if (currentProcess != process || !Native.IsWindow(window) || !Native.SetForegroundWindow(window))
@@ -254,7 +290,7 @@ internal sealed class CaretType : Form
     void Tick()
     {
         long now = clock.ElapsedMilliseconds;
-        if (pickUntil != 0 && now >= pickUntil) CaptureTarget();
+        RefreshMarker();
         if (focusing && now >= focusAfter)
         {
             IntPtr found = FocusAt(window);
@@ -295,7 +331,7 @@ internal sealed class CaretType : Form
             int state = channel.ReadInt32(4);
             if (state == Applied)
             {
-                offset++;
+                offset += pendingUnits;
                 channel.Write(4, Idle);
                 state = Idle;
                 nextAt = now + (int)speed.Value;
@@ -318,7 +354,7 @@ internal sealed class CaretType : Form
             }
             if (state == Idle && now >= nextAt)
             {
-                string part = parts[offset];
+                string part = SendText.NextBatch(parts, offset, speed.Value == 0, out pendingUnits);
                 byte[] bytes = Encoding.Unicode.GetBytes(part);
                 channel.Write(8, run);
                 channel.Write(12, ++sequence);
@@ -360,20 +396,6 @@ internal sealed class CaretType : Form
         UpdateButtons();
     }
 
-    static List<string> TextParts(string value)
-    {
-        var result = new List<string>();
-        TextElementEnumerator items = StringInfo.GetTextElementEnumerator(value.Replace("\r\n", "\n"));
-        while (items.MoveNext())
-        {
-            string item = items.GetTextElement();
-            if (item.Length > 108)
-                throw new ArgumentException("One text element exceeds the prototype limit.");
-            result.Add(item == "\n" ? "\r\n" : item);
-        }
-        return result;
-    }
-
     static IntPtr Root(IntPtr handle) { return Native.GetAncestor(handle, 2); }
 
     static IntPtr FocusAt(IntPtr wanted)
@@ -408,6 +430,7 @@ internal sealed class CaretType : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         timer.Dispose();
+        marker.Dispose();
         channel.Dispose();
         mapping.Dispose();
         gate.Dispose();
