@@ -117,11 +117,12 @@ internal sealed class CaretType : Form
         CaretStyle.FormSurface(this);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(560, 430);
-        ClientSize = new Size(680, 500);
+        ClientSize = new Size(680, 545);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(21, 12, 21, 12),
-            ColumnCount = 1, RowCount = 6 };
+            ColumnCount = 1, RowCount = 7 };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 63));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -139,8 +140,15 @@ internal sealed class CaretType : Form
         ime.Anchor = AnchorStyles.Right;
         inputMethod.Controls.Add(ime, 1, 0);
         layout.Controls.Add(inputMethod, 0, 1);
+
+        // 临时妥协提示：本软件窗口内 Win+Space 快捷键切换失效，引导去目标窗口切换，待后续根治。
+        const string imeSwitchHintText = "请将光标切换到目标文本框窗口并使用Win+Space进行输入法切换，不要在本软件内进行切换";
+        var hint = CaretStyle.Label(imeSwitchHintText, false);
+        hint.Margin = new Padding(4, 2, 0, 4);
+        layout.Controls.Add(hint, 0, 2);
+
         var label = CaretStyle.Label("待输入文本", false);
-        layout.Controls.Add(label, 0, 2);
+        layout.Controls.Add(label, 0, 3);
 
         text.Dock = DockStyle.Fill;
         text.Margin = new Padding(3, 1, 3, 8);
@@ -151,14 +159,14 @@ internal sealed class CaretType : Form
         text.BackColor = Color.White;
         text.ForeColor = CaretStyle.Ink;
         text.AccessibleName = "待输入文本";
-        layout.Controls.Add(text, 0, 3);
-        layout.Controls.Add(BuildActions(), 0, 4);
+        layout.Controls.Add(text, 0, 4);
+        layout.Controls.Add(BuildActions(), 0, 5);
         status.Dock = DockStyle.Fill;
         status.TextAlign = ContentAlignment.MiddleLeft;
         status.Padding = new Padding(8, 0, 4, 0);
         status.BackColor = Color.FromArgb(228, 236, 246);
         status.ForeColor = CaretStyle.Ink;
-        layout.Controls.Add(status, 0, 5);
+        layout.Controls.Add(status, 0, 6);
         Controls.Add(layout);
 
         ime.Click += delegate {
@@ -184,17 +192,16 @@ internal sealed class CaretType : Form
         timer.Tick += delegate { Tick(); };
         timer.Start();
         RefreshImeStatus();
-        ApplyMinimumSize(layout, inputMethod);
-        DpiChangedAfterParent += delegate { ApplyMinimumSize(layout, inputMethod); };
+        int hintNeededW = hint.GetPreferredSize(Size.Empty).Width + layout.Padding.Horizontal + 12;
+        if (ClientSize.Width < hintNeededW) ClientSize = new Size(hintNeededW, ClientSize.Height);
+        ApplyMinimumSize();
+        DpiChangedAfterParent += delegate { ApplyMinimumSize(); };
         UpdateButtons();
     }
 
-    void ApplyMinimumSize(TableLayoutPanel layout, TableLayoutPanel strip)
+    void ApplyMinimumSize()
     {
-        // Keep the minimum outer width at the designed default client width so nested non-wrapping rows never clip.
-        int minOuterW = SizeFromClientSize(ClientSize).Width;
-        int minOuterH = SizeFromClientSize(new Size(0, (int)Math.Round(430 * DeviceDpi / 96.0))).Height;
-        MinimumSize = new Size(minOuterW, minOuterH);
+        MinimumSize = SizeFromClientSize(ClientSize);
     }
 
     Control BuildHeader()
