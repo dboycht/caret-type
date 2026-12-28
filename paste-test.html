@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CaretType · 禁粘贴测试</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #1b2636;
+      background: #f2f5f9;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 960px; margin: auto; padding: 48px 24px; }
+    h1 { font-size: 32px; margin: 0 0 8px; }
+    p { margin: 0; line-height: 1.6; }
+    .intro, .hint, output { color: #4a5a6e; }
+    .sample { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; }
+    .sample input { flex: 1 1 240px; padding: 8px 10px; }
+    button { padding: 8px 16px; background: #fff; cursor: pointer; }
+    input, button, textarea { border: 1px solid #9aa9ba; border-radius: 2px; font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid #005fb8; outline-offset: 2px; }
+    form { margin: 0; }
+    .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    section { padding: 18px; background: #fff; border: 1px solid #cdd7e2; border-top: 3px solid #8798aa; }
+    section.target { border-top-color: #005fb8; }
+    label { font-weight: 600; }
+    .hint { font-size: 14px; margin: 6px 0 12px; }
+    textarea { display: block; width: 100%; min-height: 180px; padding: 10px; resize: vertical; line-height: 1.5; }
+    output { display: block; margin-top: 10px; font-size: 14px; }
+    output.blocked { color: #a02c09; }
+    .toolbar { margin-top: 16px; }
+    @media (max-width: 640px) {
+      main { padding: 28px 16px; }
+      h1 { font-size: 24px; }
+      .panels { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>CaretType 禁粘贴测试</h1>
+    <p class="intro">先复制样本文字，分别尝试粘贴到两个输入框，再在测试框里手打或用中文输入法输入。</p>
+    <div class="sample">
+      <label for="sample">样本文字</label>
+      <input id="sample" value="CaretType 测试 123，中文输入。" readonly>
+      <button id="select-sample" type="button">选中样本</button>
+    </div>
+
+    <form id="test-form" autocomplete="off">
+      <div class="panels">
+        <section>
+          <label for="control">对照框 · 允许粘贴</label>
+          <p class="hint" id="control-hint">用于确认剪贴板里有文字。</p>
+          <textarea id="control" aria-describedby="control-hint" spellcheck="false"></textarea>
+          <output id="control-status" for="control" aria-live="polite">等待输入</output>
+        </section>
+        <section class="target">
+          <label for="target">测试框 · 禁止粘贴</label>
+          <p class="hint" id="target-hint">可手打，也可用输入法输入。</p>
+          <textarea id="target" aria-describedby="target-hint" spellcheck="false"></textarea>
+          <output id="target-status" for="target" aria-live="polite">等待输入</output>
+        </section>
+      </div>
+      <div class="toolbar"><button id="reset" type="reset">清空两框</button></div>
+    </form>
+  </main>
+
+  <script>
+    const sample = document.getElementById("sample");
+    const form = document.getElementById("test-form");
+    const control = document.getElementById("control");
+    const target = document.getElementById("target");
+    const controlStatus = document.getElementById("control-status");
+    const targetStatus = document.getElementById("target-status");
+    const idleStatus = targetStatus.textContent;
+
+    document.getElementById("select-sample").addEventListener("click", () => {
+      sample.focus();
+      sample.select();
+    });
+
+    function isPaste(inputType) {
+      return inputType === "insertFromPaste" || inputType === "insertFromPasteAsQuotation";
+    }
+
+    function blockPaste(event) {
+      event.preventDefault();
+      targetStatus.classList.add("blocked");
+      targetStatus.textContent = "\u5df2\u62e6\u622a\u7c98\u8d34";
+    }
+
+    target.addEventListener("paste", blockPaste);
+    target.addEventListener("beforeinput", (event) => {
+      if (isPaste(event.inputType)) blockPaste(event);
+    });
+
+    function describeInput(field, status) {
+      field.addEventListener("input", (event) => {
+        status.classList.remove("blocked");
+        status.textContent = event.inputType
+          ? `input: ${event.inputType}`
+          : "\u5df2\u6536\u5230\u8f93\u5165";
+      });
+    }
+
+    describeInput(control, controlStatus);
+    describeInput(target, targetStatus);
+
+    form.addEventListener("reset", () => {
+      controlStatus.textContent = idleStatus;
+      targetStatus.textContent = idleStatus;
+      targetStatus.classList.remove("blocked");
+    });
+  </script>
+</body>
+</html>
