@@ -11,7 +11,10 @@ using Microsoft::WRL::ComPtr;
 namespace {
 const CLSID ServiceId = {0x86d76c49, 0x4019, 0x45d4, {0xb9, 0xbd, 0x83, 0x81, 0x05, 0xd8, 0x7a, 0xcb}};
 const GUID ProfileId = {0x9ddf9245, 0x423d, 0x4d06, {0x93, 0x1a, 0x01, 0x98, 0x2b, 0x11, 0xf0, 0x48}};
-const LANGID Language = MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
+const LANGID Languages[] = {
+    MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED),
+    MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
+};
 const wchar_t Name[] = L"CaretType";
 const wchar_t WindowClass[] = L"CaretType.WinPrototype.Timer.86d76c49";
 const wchar_t MappingName[] = L"Local\\CaretType.WinPrototype.Channel";
@@ -349,17 +352,24 @@ HRESULT RegisterTsf(bool install, const wchar_t* dll, DWORD length)
         IID_PPV_ARGS(categories.GetAddressOf()));
     if (!install) {
         if (categories) categories->UnregisterCategory(ServiceId, GUID_TFCAT_TIP_KEYBOARD, ServiceId);
-        profiles->RemoveLanguageProfile(ServiceId, Language, ProfileId);
+        for (LANGID language : Languages)
+            profiles->RemoveLanguageProfile(ServiceId, language, ProfileId);
         return profiles->Unregister(ServiceId);
     }
     if (FAILED(category)) return category;
     result = profiles->Register(ServiceId);
-    if (SUCCEEDED(result))
-        result = profiles->AddLanguageProfile(ServiceId, Language, ProfileId, Name, ARRAYSIZE(Name) - 1, dll, length, 0);
+    for (LANGID language : Languages) {
+        if (FAILED(result)) break;
+        result = profiles->AddLanguageProfile(ServiceId, language, ProfileId, Name, ARRAYSIZE(Name) - 1, dll, length, 0);
+    }
     if (SUCCEEDED(result))
         result = categories->RegisterCategory(ServiceId, GUID_TFCAT_TIP_KEYBOARD, ServiceId);
-    if (SUCCEEDED(result))
-        result = profiles->EnableLanguageProfile(ServiceId, Language, ProfileId, TRUE);
+    for (LANGID language : Languages) {
+        if (FAILED(result)) break;
+        result = profiles->EnableLanguageProfileByDefault(ServiceId, language, ProfileId, TRUE);
+        if (SUCCEEDED(result))
+            result = profiles->EnableLanguageProfile(ServiceId, language, ProfileId, TRUE);
+    }
     return result;
 }
 } // namespace

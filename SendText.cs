@@ -21,7 +21,7 @@ internal static class SendText
             {
                 string item = items.GetTextElement();
                 if (item.Length > ChannelCapacity)
-                    throw new ArgumentException("One text element exceeds the prototype limit.");
+                    throw new ArgumentException("单个文本单元超过原型支持的长度。");
                 result.Add(item);
             }
         }

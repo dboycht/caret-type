@@ -20,7 +20,9 @@ internal sealed class CaretType : Form
 
     readonly TextBox text = new TextBox();
     readonly Label status = new Label();
+    readonly Label imeStatus = CaretStyle.Label("", false);
     readonly Button pick = new Button(), start = new Button(), pause = new Button();
+    readonly Button ime = new Button(), about = new Button();
     readonly NumericUpDown speed = new NumericUpDown();
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly TargetMarker marker = new TargetMarker();
@@ -39,17 +41,21 @@ internal sealed class CaretType : Form
     uint process;
 
     [STAThread]
-    static void Main(string[] args)
+    static int Main(string[] args)
     {
+        if (args.Length == 1 && (args[0] == ImeSetup.InstallArgument || args[0] == ImeSetup.UninstallArgument))
+            return (int)ImeSetup.RunElevated(args[0] == ImeSetup.InstallArgument);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         try
         {
             Application.Run(args.Length == 1 && args[0] == "--test" ? MakeTestWindow() : new CaretType());
+            return 0;
         }
         catch (IOException ex)
         {
-            MessageBox.Show("Close the other CaretType instance and retry.\n" + ex.Message, "CaretType");
+            MessageBox.Show("请关闭其他 CaretType 实例后重试。\n" + ex.Message, "CaretType");
+            return 1;
         }
     }
 
@@ -107,44 +113,57 @@ internal sealed class CaretType : Form
         channel.Write(0, Magic);
 
         Text = "CaretType";
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Font = new Font("Segoe UI", 10);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        BackColor = Color.FromArgb(243, 246, 250);
-        MinimumSize = new Size(510, 350);
-        ClientSize = new Size(620, 390);
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
+        CaretStyle.FormSurface(this);
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(560, 430);
+        ClientSize = new Size(680, 500);
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(18),
-            ColumnCount = 1, RowCount = 4 };
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(21, 12, 21, 12),
+            ColumnCount = 1, RowCount = 6 };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 63));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 51));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        var label = new Label { Text = "Text to send", AutoSize = true };
-        layout.Controls.Add(label, 0, 0);
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));
+        layout.Controls.Add(BuildHeader(), 0, 0);
+
+        var inputMethod = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.White,
+            ColumnCount = 2, RowCount = 1, Padding = new Padding(8, 0, 5, 0) };
+        inputMethod.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        inputMethod.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        inputMethod.Controls.Add(imeStatus, 0, 0);
+        ime.Anchor = AnchorStyles.Right;
+        inputMethod.Controls.Add(ime, 1, 0);
+        layout.Controls.Add(inputMethod, 0, 1);
+        var label = CaretStyle.Label("待输入文本", false);
+        layout.Controls.Add(label, 0, 2);
+
         text.Dock = DockStyle.Fill;
+        text.Margin = new Padding(3, 1, 3, 8);
         text.Multiline = true;
         text.AcceptsReturn = true;
         text.ScrollBars = ScrollBars.Vertical;
-        layout.Controls.Add(text, 0, 1);
-
-        var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
-        Configure(pick, "Drag to target", false);
-        Configure(start, "Start", true);
-        Configure(pause, "Pause", false);
-        speed.Minimum = 0;
-        speed.Maximum = 1000;
-        speed.Increment = 5;
-        speed.Value = 35;
-        speed.Width = 66;
-        controls.Controls.AddRange(new Control[] { pick, start, pause,
-            new Label { Text = "Interval (ms, 0 = Fast)", AutoSize = true, Margin = new Padding(12, 8, 3, 0) }, speed });
-        layout.Controls.Add(controls, 0, 2);
+        text.BorderStyle = BorderStyle.FixedSingle;
+        text.BackColor = Color.White;
+        text.ForeColor = CaretStyle.Ink;
+        text.AccessibleName = "待输入文本";
+        layout.Controls.Add(text, 0, 3);
+        layout.Controls.Add(BuildActions(), 0, 4);
         status.Dock = DockStyle.Fill;
-        layout.Controls.Add(status, 0, 3);
+        status.TextAlign = ContentAlignment.MiddleLeft;
+        status.Padding = new Padding(8, 0, 4, 0);
+        status.BackColor = Color.FromArgb(228, 236, 246);
+        status.ForeColor = CaretStyle.Ink;
+        layout.Controls.Add(status, 0, 5);
         Controls.Add(layout);
 
-        status.Text = "Hold Drag to target and release over the insertion point.";
+        ime.Click += delegate {
+            using (var dialog = new ImeManagerForm(Icon)) dialog.ShowDialog(this);
+            RefreshImeStatus();
+        };
+        about.Click += delegate { ImeManagerForm.ShowAbout(this); };
         pick.MouseDown += BeginPick;
         pick.MouseUp += FinishPick;
         pick.MouseCaptureChanged += delegate {
@@ -158,32 +177,75 @@ internal sealed class CaretType : Form
             });
         };
         start.Click += delegate { StartOrResume(); };
-        pause.Click += delegate { RequestPause("Paused."); };
+        pause.Click += delegate { RequestPause("已暂停。"); };
         timer.Interval = 10;
         timer.Tick += delegate { Tick(); };
         timer.Start();
+        RefreshImeStatus();
         UpdateButtons();
     }
 
-    static void Configure(Button button, string label, bool primary)
+    Control BuildHeader()
     {
-        button.Text = label;
-        button.AutoSize = true;
-        button.FlatStyle = FlatStyle.Flat;
-        button.Padding = new Padding(3, 2, 3, 2);
-        if (primary)
-        {
-            button.BackColor = Color.FromArgb(0, 95, 184);
-            button.ForeColor = Color.White;
-        }
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 43));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        Bitmap appImage = Icon.ToBitmap();
+        var logo = new PictureBox { Image = appImage, Size = new Size(34, 34),
+            Anchor = AnchorStyles.Left, SizeMode = PictureBoxSizeMode.Zoom };
+        logo.Disposed += delegate { appImage.Dispose(); };
+        header.Controls.Add(logo, 0, 0);
+        header.Controls.Add(CaretStyle.Label("CaretType", true), 1, 0);
+        CaretStyle.Button(about, "关于", false);
+        about.Anchor = AnchorStyles.Right;
+        header.Controls.Add(about, 2, 0);
+        return header;
+    }
+
+    Control BuildActions()
+    {
+        var controls = CaretStyle.ButtonRow();
+        CaretStyle.Button(pick, "拖动定位", false);
+        CaretStyle.Button(start, "开始", true);
+        CaretStyle.Button(pause, "暂停", false);
+        var row = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1 };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        controls.Controls.AddRange(new Control[] { pick, start, pause });
+        row.Controls.Add(controls, 0, 0);
+        var interval = CaretStyle.ButtonRow();
+        interval.Anchor = AnchorStyles.Right;
+        speed.Minimum = 0;
+        speed.Maximum = 1000;
+        speed.Increment = 5;
+        speed.Value = 35;
+        speed.Width = 63;
+        speed.AccessibleName = "输入间隔，毫秒";
+        interval.Controls.AddRange(new Control[] {
+            CaretStyle.Label("间隔", false), speed, CaretStyle.Label("ms · 0 为快速", false)
+        });
+        row.Controls.Add(interval, 1, 0);
+        return row;
+    }
+
+    void RefreshImeStatus()
+    {
+        ImeSetup.State state = ImeSetup.ReadState();
+        imeStatus.Text = state.Ready ? "Windows 输入法已注册" :
+            state.HasRegistration ? "Windows 输入法注册不完整" :
+            state.HasManagedFile ? "Windows 输入法已注销，组件待清理" : "Windows 输入法未安装";
+        CaretStyle.Button(ime, state.HasRegistration || state.HasManagedFile ? "管理输入法" : "安装输入法", !state.Ready);
+        status.Text = state.Ready ? "按住「拖动定位」，在目标输入位置松开。" : "安装 CaretType 输入法后，按 Win+Space 选择它。";
     }
 
     void UpdateButtons()
     {
         pick.Enabled = !running && !focusing;
         start.Enabled = pick.Enabled && !dragging && window != IntPtr.Zero;
-        start.Text = parts == null ? "Start" : "Resume";
+        start.Text = parts == null ? "开始" : "继续";
         pause.Enabled = running || focusing;
+        ime.Enabled = about.Enabled = !running && !focusing && !dragging;
         text.ReadOnly = running || focusing || parts != null;
     }
 
@@ -194,7 +256,7 @@ internal sealed class CaretType : Form
         dragging = true;
         pick.Capture = true;
         pick.Cursor = Cursor.Current = Cursors.Cross;
-        status.Text = "Release over the target input position.";
+        status.Text = "在目标输入位置松开鼠标。";
         UpdateButtons();
     }
 
@@ -213,7 +275,7 @@ internal sealed class CaretType : Form
     void CancelPick()
     {
         EndPick();
-        status.Text = "Drag canceled.";
+        status.Text = "已取消拖动。";
         UpdateButtons();
     }
 
@@ -231,12 +293,12 @@ internal sealed class CaretType : Form
             process = candidateProcess;
             relativePoint = point;
             parts = null;
-            status.Text = "Target saved. Click Start to focus the input box and send text.";
+            status.Text = "已标记目标。点击「开始」定位并输入。";
             marker.Place(cursor);
         }
         else
         {
-            status.Text = "Drop over an external input box to set a target.";
+            status.Text = "请将准星拖到外部应用的输入框。";
         }
         UpdateButtons();
     }
@@ -257,7 +319,7 @@ internal sealed class CaretType : Form
     {
         if (text.TextLength == 0)
         {
-            status.Text = "Enter some text first.";
+            status.Text = "请先填写待输入文本。";
             return;
         }
         List<string> fresh = null;
@@ -272,19 +334,19 @@ internal sealed class CaretType : Form
         }
         if (!TargetWindowExists())
         {
-            status.Text = "The saved window has closed. Drag to the target again.";
+            status.Text = "目标窗口已关闭。请重新拖动定位。";
             return;
         }
         if (!Native.RegisterHotKey(Handle, HotkeyId, 0x4000, 0x1B))
         {
-            status.Text = "Esc is unavailable as a pause key. Close the conflicting app and retry.";
+            status.Text = "无法注册 Esc 暂停。请关闭占用该热键的应用后重试。";
             return;
         }
         registered = true;
         marker.Hide();
         if (!Native.SetForegroundWindow(window) && Native.GetForegroundWindow() != window)
         {
-            End("Windows did not activate the saved window. Bring it into view and retry.", false);
+            End("Windows 未激活目标窗口。请将目标窗口显示出来后重试。", false);
             return;
         }
         focusing = true;
@@ -293,7 +355,7 @@ internal sealed class CaretType : Form
         long now = clock.ElapsedMilliseconds;
         focusAfter = now + 50;
         activationDeadline = now + 800;
-        status.Text = "Waiting for the target window...";
+        status.Text = "正在等待目标窗口切到前台…";
         UpdateButtons();
     }
 
@@ -309,20 +371,20 @@ internal sealed class CaretType : Form
         {
             if (!TargetWindowExists() || (now >= activationDeadline && Native.GetForegroundWindow() != window))
             {
-                End("The target did not become the foreground window. Bring it into view and retry.", false);
+                End("目标窗口未切到前台。请将它显示出来后重试。", false);
                 return;
             }
             if (Native.GetForegroundWindow() != window) return;
             if (parts == null && !ClickTarget()) return;
             awaitingActivation = false;
             focusAfter = now + 150;
-            status.Text = "Checking target input focus...";
+            status.Text = "正在确认输入焦点…";
             return;
         }
         IntPtr found = FocusAt(window);
         if (found == IntPtr.Zero || (parts != null && found != focus))
         {
-            End("The input focus could not be confirmed. Pick the field and retry.", false);
+            End("无法确认输入焦点。请重新选择输入位置后重试。", false);
             return;
         }
         if (parts == null)
@@ -344,23 +406,23 @@ internal sealed class CaretType : Form
         Point point = relativePoint;
         if (!Native.ClientToScreen(window, ref point) || Root(Native.WindowFromPoint(point)) != window)
         {
-            End("The saved point is covered or outside the target. Drag to the input box again.", false);
+            End("落点被遮挡或已移出目标窗口。请重新拖动定位。", false);
             return false;
         }
         if (!Native.SetCursorPos(point.X, point.Y) || Cursor.Position != point)
         {
-            End("The cursor could not reach the saved point. Make the target visible and retry.", false);
+            End("鼠标无法移到落点。请将目标窗口显示出来后重试。", false);
             return false;
         }
         if (Native.GetForegroundWindow() != window || Root(Native.WindowFromPoint(point)) != window)
         {
-            End("The target changed before the click. Bring it into view and retry.", false);
+            End("点击前目标窗口发生变化。请将它显示出来后重试。", false);
             return false;
         }
         uint sent = Native.Click();
         if (sent != 2)
         {
-            End("Windows accepted " + sent + "/2 mouse events. If the target was opened as administrator, reopen it normally.", false);
+            End("Windows 接收了 " + sent + "/2 个鼠标事件。如果目标以管理员身份启动，请用普通权限重新打开。", false);
             return false;
         }
         return true;
@@ -381,7 +443,7 @@ internal sealed class CaretType : Form
         if (focusing && now >= focusAfter) AdvanceFocus(now);
         if (!running) return;
         if (FocusAt(window) != focus && !pauseRequested)
-            RequestPause("Paused because target focus changed.");
+            RequestPause("目标窗口焦点改变，已暂停。");
 
         bool locked;
         try { locked = gate.WaitOne(0); }
@@ -389,7 +451,7 @@ internal sealed class CaretType : Form
         {
             channel.Write(4, Idle);
             gate.ReleaseMutex();
-            End("The input service disconnected. Check the target before starting a new run.", true);
+            End("输入法连接已断开。请检查已输入的内容，再开始新的任务。", true);
             return;
         }
         if (!locked) return;
@@ -407,16 +469,16 @@ internal sealed class CaretType : Form
             {
                 int error = channel.ReadInt32(20);
                 channel.Write(4, Idle);
-                End(state == Uncertain ? "Text was inserted, but the caret could not be advanced. Check the target."
-                    : "TSF rejected this edit (0x" + error.ToString("X8") + "). Check the target.", true);
+                End(state == Uncertain ? "本批文字已提交，请核对目标框里的文本和光标位置。"
+                    : "TSF 拒绝了本批文字（0x" + error.ToString("X8") + "）。请检查目标输入框。", true);
                 return;
             }
             if (offset == parts.Count || pauseRequested || (state == Pending && now - sentAt >= 3500))
             {
                 channel.Write(4, Idle);
-                if (offset == parts.Count) End("Done. " + offset + " text units confirmed.", true);
+                if (offset == parts.Count) End("输入完成。已确认 " + offset + " 个文本单元。", true);
                 else if (pauseRequested) End(pauseReason + Progress(), false);
-                else End("No TSF confirmation. Select the CaretType input profile in the target and retry." + Progress(), false);
+                else End("输入法未确认。请在目标窗口按 Win+Space 选择 CaretType，再点击「继续」。" + Progress(), false);
                 return;
             }
             if (state == Idle && now >= nextAt)
@@ -431,7 +493,7 @@ internal sealed class CaretType : Form
                 channel.WriteArray(40, bytes, 0, bytes.Length);
                 channel.Write(4, Pending);
                 sentAt = now;
-                status.Text = "Sending. Esc to pause." + Progress();
+                status.Text = "正在输入 · Esc 暂停" + Progress();
             }
         }
         finally { gate.ReleaseMutex(); }
@@ -480,7 +542,7 @@ internal sealed class CaretType : Form
     protected override void WndProc(ref Message message)
     {
         if (message.Msg == 0x0312 && message.WParam.ToInt32() == HotkeyId)
-            RequestPause("Paused.");
+            RequestPause("已暂停。");
         base.WndProc(ref message);
     }
 
@@ -489,7 +551,7 @@ internal sealed class CaretType : Form
         if (dragging) EndPick();
         if (focusing || running)
         {
-            RequestPause("Paused. Close again once sending has stopped.");
+            RequestPause("已请求暂停。输入停止后可关闭窗口。");
             e.Cancel = true;
         }
         base.OnFormClosing(e);
