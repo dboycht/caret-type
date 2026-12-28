@@ -141,23 +141,27 @@ internal sealed class ImeManagerForm : Form
             dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
             dialog.ShowInTaskbar = false;
             dialog.MaximizeBox = dialog.MinimizeBox = false;
-            dialog.ClientSize = new Size(480, 320);
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(22),
-                ColumnCount = 1, RowCount = 4 };
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var details = new Label {
-                Text = "版本 " + AppInfo.Version + "\n作者 " + AppInfo.Author + "\n许可证 " + AppInfo.LicenseName + "\n" + AppInfo.RepoUrl
-                    + "\n\nWindows x64 · 原型\n在选定位置按设定节奏提交文本，按 Esc 暂停。",
-                AutoSize = true, Anchor = AnchorStyles.Left, Font = CaretStyle.Body, ForeColor = CaretStyle.Muted
+            dialog.ClientSize = new Size(460, 360);
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24, 20, 24, 20),
+                ColumnCount = 1, RowCount = 8 };
+            for (int i = 0; i < layout.RowCount; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var lines = new string[] {
+                "版本 " + AppInfo.Version, "作者 " + AppInfo.Author, "许可证 " + AppInfo.LicenseName,
+                AppInfo.RepoUrl, "Windows x64 · 原型"
             };
-            layout.Controls.Add(CaretStyle.Label("CaretType", true), 0, 0);
-            layout.Controls.Add(details, 0, 1);
-            var button = new CaretButton { DialogResult = DialogResult.OK, Anchor = AnchorStyles.Right };
+            var heading = CaretStyle.Label("CaretType", true);
+            heading.Margin = new Padding(0, 0, 0, 12);
+            layout.Controls.Add(heading, 0, 0);
+            for (int i = 0; i < lines.Length; i++) {
+                var item = CaretStyle.Label(lines[i], false);
+                item.Margin = new Padding(0, 0, 0, i == lines.Length - 1 ? 20 : 6);
+                layout.Controls.Add(item, 0, i + 1);
+            }
+            var spacer = new Panel { Height = 8, Margin = new Padding(0) };
+            layout.Controls.Add(spacer, 0, 6);
+            var button = new CaretButton { DialogResult = DialogResult.OK, Anchor = AnchorStyles.Right, Margin = new Padding(0) };
             button.Configure("关闭", true);
-            layout.Controls.Add(button, 0, 3);
+            layout.Controls.Add(button, 0, 7);
             dialog.Controls.Add(layout);
             dialog.AcceptButton = dialog.CancelButton = button;
             dialog.ShowDialog(owner);
