@@ -47,6 +47,12 @@ internal sealed class CaretType : Form
             return (int)ImeSetup.RunElevated(args[0] == ImeSetup.InstallArgument);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (ImeSetup.IsElevated())
+        {
+            MessageBox.Show("CaretType 需要以普通权限运行。\n\nWindows 会阻止管理员权限窗口使用 Win+Space 切换输入法。\n请关闭本窗口，在资源管理器中双击 CaretType.exe。\n安装或卸载输入法时会自动请求管理员权限。",
+                "CaretType", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 1;
+        }
         try
         {
             Application.Run(args.Length == 1 && args[0] == "--test" ? MakeTestWindow() : new CaretType());
@@ -120,9 +126,8 @@ internal sealed class CaretType : Form
         ClientSize = new Size(680, 545);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(21, 12, 21, 12),
-            ColumnCount = 1, RowCount = 7 };
+            ColumnCount = 1, RowCount = 6 };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 63));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -141,14 +146,8 @@ internal sealed class CaretType : Form
         inputMethod.Controls.Add(ime, 1, 0);
         layout.Controls.Add(inputMethod, 0, 1);
 
-        // 临时妥协提示：本软件窗口内 Win+Space 快捷键切换失效，引导去目标窗口切换，待后续根治。
-        const string imeSwitchHintText = "请将光标切换到目标文本框窗口并使用Win+Space进行输入法切换，不要在本软件内进行切换";
-        var hint = CaretStyle.Label(imeSwitchHintText, false);
-        hint.Margin = new Padding(4, 2, 0, 4);
-        layout.Controls.Add(hint, 0, 2);
-
         var label = CaretStyle.Label("待输入文本", false);
-        layout.Controls.Add(label, 0, 3);
+        layout.Controls.Add(label, 0, 2);
 
         text.Dock = DockStyle.Fill;
         text.Margin = new Padding(3, 1, 3, 8);
@@ -159,14 +158,14 @@ internal sealed class CaretType : Form
         text.BackColor = Color.White;
         text.ForeColor = CaretStyle.Ink;
         text.AccessibleName = "待输入文本";
-        layout.Controls.Add(text, 0, 4);
-        layout.Controls.Add(BuildActions(), 0, 5);
+        layout.Controls.Add(text, 0, 3);
+        layout.Controls.Add(BuildActions(), 0, 4);
         status.Dock = DockStyle.Fill;
         status.TextAlign = ContentAlignment.MiddleLeft;
         status.Padding = new Padding(8, 0, 4, 0);
         status.BackColor = Color.FromArgb(228, 236, 246);
         status.ForeColor = CaretStyle.Ink;
-        layout.Controls.Add(status, 0, 6);
+        layout.Controls.Add(status, 0, 5);
         Controls.Add(layout);
 
         ime.Click += delegate {
@@ -192,8 +191,6 @@ internal sealed class CaretType : Form
         timer.Tick += delegate { Tick(); };
         timer.Start();
         RefreshImeStatus();
-        int hintNeededW = hint.GetPreferredSize(Size.Empty).Width + layout.Padding.Horizontal + 12;
-        if (ClientSize.Width < hintNeededW) ClientSize = new Size(hintNeededW, ClientSize.Height);
         ApplyMinimumSize();
         DpiChangedAfterParent += delegate { ApplyMinimumSize(); };
         UpdateButtons();

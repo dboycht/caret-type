@@ -72,13 +72,15 @@ internal static class ImeSetup
         });
     }
 
-    internal static Result RunElevated(bool install)
+    internal static bool IsElevated()
     {
         using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
-        {
-            if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
-                return Result.AdministratorRequired;
-        }
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+    }
+
+    internal static Result RunElevated(bool install)
+    {
+        if (!IsElevated()) return Result.AdministratorRequired;
         try
         {
             using (var gate = new Mutex(false, SetupLock))
